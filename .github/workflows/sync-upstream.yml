@@ -1,0 +1,29 @@
+name: 同步上游
+
+on:
+  push:
+    paths:
+      - .github/workflows/sync-upstream.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge upstream main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/zzstar101/taygedo-auto-attendance.git || true
+          git fetch --no-tags upstream main
+          git merge --no-edit upstream/main
+          git push origin HEAD:main
