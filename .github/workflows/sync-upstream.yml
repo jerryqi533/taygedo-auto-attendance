@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   sync:
@@ -19,11 +20,19 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Merge upstream main
+      - name: Merge upstream main into a sync branch
         run: |
+          set -x
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/zzstar101/taygedo-auto-attendance.git || true
           git fetch --no-tags upstream main
+          git checkout -B sync/upstream
           git merge --no-edit upstream/main
-          git push origin HEAD:main
+          git push -f origin sync/upstream
+
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr create --base main --head sync/upstream --title "同步上游：云异环 laohuToken 过期自动重登" --body "从 zzstar101/taygedo-auto-attendance 同步 main 分支最新修复。" || true
