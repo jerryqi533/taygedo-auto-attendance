@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   sync:
@@ -18,21 +17,29 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Merge upstream main into a sync branch
+      - name: 取上游源码（保留本仓库 workflows）
         run: |
-          set -x
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream https://github.com/zzstar101/taygedo-auto-attendance.git || true
+          git remote add upstream https://github.com/zzstar101/taygedo-auto-attendance.git 2>/dev/null || true
           git fetch --no-tags upstream main
-          git checkout -B sync/upstream
-          git merge --no-edit upstream/main
-          git push -f origin sync/upstream
+          git checkout upstream/main -- . ':!.github/workflows'
+          git status --short
+          if git diff --cached --quiet; then
+            echo "已与上游源码一致，无需同步"
+            exit 0
+          fi
+          git commit -m "chore: 同步上游源码（云异环 laohuToken 过期自动重登）"
+          git push origin HEAD:main
 
-      - name: Open pull request
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 校验关键修复已合入
         run: |
-          gh pr create --base main --head sync/upstream --title "同步上游：云异环 laohuToken 过期自动重登" --body "从 zzstar101/taygedo-auto-attendance 同步 main 分支最新修复。" || true
+          set -euo pipefail
+          if git grep -q laohuToken -- src; then
+            echo "laohuToken 修复已存在"
+          else
+            echo "未找到 laohuToken，请检查上游路径" >&2
+            exit 1
+          fi
