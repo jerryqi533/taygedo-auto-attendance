@@ -1,0 +1,42 @@
+name: report-run
+
+on:
+  push:
+    paths:
+      - ".report/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 读取最近运行结论与日志尾部
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WF: attendance.yml
+        run: |
+          set -e
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          curl -s -H "Authorization: Bearer $GH_TOKEN" "$API/actions/workflows/$WF/runs?per_page=3" -o list.json
+          python3 - <<'PY' > report.txt
+import json
+for r in json.load(open('list.json'))['workflow_runs'][:3]:
+    print(r['id'], r['event'], r['status'], r['conclusion'], r['created_at'], r['html_url'])
+PY
+          ID=$(head -1 report.txt | cut -d' ' -f1)
+          echo "--- logs of run $ID ---" >> report.txt
+          curl -sL -H "Authorization: Bearer $GH_TOKEN" "$API/actions/runs/$ID/logs" -o logs.zip || true
+          mkdir -p lg && (unzip -o -q logs.zip -d lg || true)
+          for f in $(find lg -name '*.txt' | sort); do echo "=== $f"; grep -v -iE 'token|cookie|secret|password' "$f" | tail -n 70; done >> report.txt 2>&1 || true
+      - name: 提交报告
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add report.txt
+          git commit -m "chore: 运行报告" || true
+          git push || true
