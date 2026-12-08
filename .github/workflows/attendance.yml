@@ -11,6 +11,9 @@ on:
   schedule:
     # 02:00 Asia/Shanghai = 18:00 UTC
     - cron: '0 18 * * *'
+  push:
+    paths:
+      - ".trigger/**"
 
 jobs:
   attendance:
